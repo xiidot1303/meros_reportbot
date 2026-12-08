@@ -59,25 +59,6 @@ async def _to_the_getting_contact_via_button(update: Update, context: CustomCont
     return GET_CONTACT_VIA_BUTTON
 
 
-async def _to_the_getting_phone_number(update: Update, context: CustomContext) -> int:
-    """Go to getting phone number state."""
-    await update.effective_message.reply_text(
-        text=context.words.send_phone_number,
-        reply_markup=InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton(
-                        text=context.words.back,
-                        callback_data="back",
-                    )
-                ]
-            ]
-        ),
-        parse_mode=ParseMode.HTML
-    )
-    return GET_PHONE_NUMBER
-
-
 async def _to_the_selecting_branch(update: Update, context: CustomContext) -> int:
     """Go to selecting branch state."""
     phone = context.user_data["phone_number"]
@@ -137,8 +118,15 @@ async def accept_disclaimer(update: Update, context: CustomContext) -> int:
 
 
 async def get_contact_via_button(update: Update, context: CustomContext) -> int:
-    """Get user's contact via button."""
+    """Get user's contact via button; only the user's own Telegram contact is accepted."""
     contact = update.effective_message.contact
+    # a forwarded contact card of someone else is a typed-in number in disguise
+    if contact.user_id != update.effective_user.id:
+        await update.effective_message.reply_text(
+            text=context.words.send_your_own_contact,
+            parse_mode=ParseMode.HTML
+        )
+        return await _to_the_getting_contact_via_button(update, context)
     # remove keyboard
     await update.effective_message.reply_text(
         text="✅",
@@ -148,37 +136,12 @@ async def get_contact_via_button(update: Update, context: CustomContext) -> int:
     if await (await accessible_clients_async(contact.phone_number)).aexists():
         context.user_data["phone_number"] = contact.phone_number
         return await _to_the_selecting_branch(update, context)
-    else:
-        # user is not in clients list
-        text = context.words.send_phone_number
-        return await _to_the_getting_phone_number(update, context)
-
-
-async def get_phone_number(update: Update, context: CustomContext) -> int:
-    """Get user's phone number."""
-    phone_number = update.effective_message.text.strip()
-    # search accessible clients by phone number (owned or staffed)
-    if await (await accessible_clients_async(phone_number)).aexists():
-        context.user_data["phone_number"] = phone_number
-        return await _to_the_selecting_branch(update, context)
-    else:
-        # user is not in clients list
-        text = context.words.send_phone_number
-        await update.effective_message.reply_text(
-            text=text,
-            reply_markup=InlineKeyboardMarkup(
-                [
-                    [
-                        InlineKeyboardButton(
-                            text=context.words.back,
-                            callback_data="back",
-                        )
-                    ]
-                ]
-            ),
-            parse_mode=ParseMode.HTML
-        )
-        return
+    # user is not in clients list: no manual number entry, only the contact button again
+    await update.effective_message.reply_text(
+        text=context.words.you_are_not_registered,
+        parse_mode=ParseMode.HTML
+    )
+    return await _to_the_getting_contact_via_button(update, context)
 
 
 async def get_branch(update: Update, context: CustomContext) -> int:

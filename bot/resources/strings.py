@@ -364,11 +364,9 @@ Ma'lumot holati: <b>{generated_at}</b>""",
 <b>Дата:</b> <code>{doc_date}</code>"""
     ]
 
-    send_phone_number = [
-        "🧐 Ushbu telefon raqam orqali hech qanday ma'lumot topilmadi. Ro'yxatdan o'tgan telefon raqamni yozib qoldiring" \
-            "\n\n<i>991234567 formatida</i>",
-        "🧐 По этому номеру телефона не найдено никакой информации. Пожалуйста, оставьте зарегистрированный номер телефона" \
-            "\n\n<i>в формате 991234567</i>",
+    send_your_own_contact = [
+        "Iltimos, boshqa kontaktni emas, o'zingizning kontaktingizni pastdagi tugma orqali yuboring 👇",
+        "Пожалуйста, отправьте свой собственный контакт, а не чужой, с помощью кнопки ниже 👇"
     ]
 
     please_select_your_branch = [

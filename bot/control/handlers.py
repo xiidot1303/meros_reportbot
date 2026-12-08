@@ -35,15 +35,22 @@ login_handler = ConversationHandler(
                 filters.CONTACT,
                 login.get_contact_via_button
             ),
+            # typed-in numbers are not accepted: ask for the contact button again
+            MessageHandler(
+                exceptions_for_filter_text & filters.TEXT,
+                login._to_the_getting_contact_via_button
+            ),
             CallbackQueryHandler(
                 main.main_menu,
                 pattern="^back$"
             )
         ],
+        # manual phone entry was removed; users whose persisted state is still
+        # GET_PHONE_NUMBER are sent back to the contact button
         GET_PHONE_NUMBER: [
             MessageHandler(
                 exceptions_for_filter_text & filters.TEXT,
-                login.get_phone_number
+                login._to_the_getting_contact_via_button
             ),
             CallbackQueryHandler(
                 login._to_the_getting_contact_via_button,
