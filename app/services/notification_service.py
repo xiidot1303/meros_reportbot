@@ -1,4 +1,5 @@
 import base64
+import html
 import re
 from datetime import date
 
@@ -9,6 +10,7 @@ from app.services.error_service import notify_on_exception, report_exception
 import requests
 from config import NEWSLETTER_URL
 from bot.models import Bot_user, Cabinet
+from bot.resources.strings import Strings
 from app.services.smartup_service import SmartUpApiClient, ApiMethods
 
 
@@ -171,3 +173,12 @@ def order_transport_notify(transport_id):
             continue
         text = order_transport_string(transport, bot_user)
         send_newsletter(bot_user.user_id, text)
+
+
+@app.task(name="app.services.notification_service.client_phone_changed_notify")
+@notify_on_exception(reraise=False)
+def client_phone_changed_notify(user_id, client_name):
+    """Tell a user they were signed out because the client's phone changed in SmartUp."""
+    text = Strings(user_id=user_id).signed_out_phone_changed.format(
+        client_name=html.escape(client_name or ""))
+    send_newsletter(user_id, text)

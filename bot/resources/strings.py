@@ -404,6 +404,15 @@ Ma'lumot holati: <b>{generated_at}</b>""",
         "Вы вышли из кабинета. Для повторного входа нажмите /start."
     ]
 
+    signed_out_phone_changed = [
+        "\U0001F512 <b>{client_name}</b> tashkilotining telefon raqami o'zgargani sababli "
+        "siz ushbu kabinetdan chiqarildingiz.\n\n"
+        "Yangi raqam sizniki bo'lsa, qayta kirish uchun /start bosing.",
+        "\U0001F512 Номер телефона организации <b>{client_name}</b> изменился, "
+        "поэтому вы вышли из её кабинета.\n\n"
+        "Если новый номер ваш, нажмите /start, чтобы войти снова."
+    ]
+
     order_history = [
         "📦 Buyurtmalar tarixi",
         "📦 История заказов"

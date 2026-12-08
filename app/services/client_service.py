@@ -2,6 +2,8 @@ import re
 
 from app.services import *
 from app.models import Client
+from app.services.notification_service import client_phone_changed_notify
+from bot.models import Cabinet, ClientStaff
 from django.db import transaction
 
 
@@ -14,6 +16,43 @@ def parse_deferment_value(value, blank_default=None):
         return int(match.group())
 
     return 30
+
+
+def _phone_tail(phone):
+    """Last 9 digits: `Bot_user.phone` is not always normalized, so compare on these."""
+    digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+    return digits[-9:] if len(digits) >= 9 else None
+
+
+def sign_out_old_phone_cabinets(client, old_phone):
+    """Close the cabinets that were opened with the client's previous phone.
+
+    Owner access comes from `Client.phone`, so once SmartUp holds a different
+    number the old one must not keep the cabinet. A phone the owner also listed
+    as staff of this client keeps its access. Returns the Telegram ids signed out.
+    """
+    tail = _phone_tail(old_phone)
+    if not tail:
+        return []
+    if ClientStaff.objects.filter(client=client, phone__endswith=tail).exists():
+        return []
+
+    user_ids = []
+    cabinets = Cabinet.objects.filter(
+        client=client, bot_user__phone__endswith=tail).select_related("bot_user")
+    for cabinet in cabinets:
+        bot_user = cabinet.bot_user
+        was_active = cabinet.is_active
+        cabinet.delete()
+        if was_active:
+            # keep one of the remaining cabinets open, if the user has any
+            other = Cabinet.objects.filter(bot_user=bot_user).first()
+            if other:
+                other.is_active = True
+                other.save(update_fields=["is_active"])
+        if bot_user.user_id:
+            user_ids.append(bot_user.user_id)
+    return user_ids
 
 
 def update_clients_by_data(data):
@@ -29,6 +68,8 @@ def update_clients_by_data(data):
 
     to_create = []
     to_update = []
+    # (client, previous phone) for clients whose phone SmartUp changed
+    phone_changes = []
 
     for name, external_id, phone, deferment_raw, secondary_deferment_raw, tin in raw_items:
         if phone:
@@ -67,6 +108,9 @@ def update_clients_by_data(data):
                 client.secondary_deferment_days != secondary_deferment_days or
                 client.tin != tin
             ):
+                # an empty phone from SmartUp may be a glitch: don't sign anyone out on it
+                if _phone_tail(phone) and _phone_tail(client.phone) != _phone_tail(phone):
+                    phone_changes.append((client, client.phone))
                 client.name = name
                 client.phone = phone
                 client.payment_deferment = payment_deferment
@@ -110,3 +154,8 @@ def update_clients_by_data(data):
                         "tin",
                     ],
                 )
+
+    # Step 4 — sign out whoever logged in with a phone the client no longer has
+    for client, old_phone in phone_changes:
+        for user_id in sign_out_old_phone_cabinets(client, old_phone):
+            client_phone_changed_notify.delay(user_id, client.name)
